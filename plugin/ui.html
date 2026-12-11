@@ -1,0 +1,323 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --bg: var(--figma-color-bg, #fff);
+    --fg: var(--figma-color-text, #1e1e1e);
+    --muted: var(--figma-color-text-secondary, #757575);
+    --line: var(--figma-color-border, #e6e6e6);
+    --accent: var(--figma-color-bg-brand, #0d99ff);
+    --ok: var(--figma-color-text-success, #14ae5c);
+    --bad: var(--figma-color-text-danger, #f24822);
+    --field: var(--figma-color-bg-secondary, #f5f5f5);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; overflow: hidden; }
+  body { font: 11px/16px Inter, -apple-system, system-ui, sans-serif; color: var(--fg); background: var(--bg); }
+  .wrap { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+  .left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .title { font-weight: 600; font-size: 12px; white-space: nowrap; }
+  .status { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--bad); flex: none; }
+  .dot.on { background: var(--ok); }
+  .dot.wait { background: #f5a623; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 0; }
+  label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .sw { position: relative; width: 26px; height: 14px; flex: none; }
+  .sw input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .sw span { position: absolute; inset: 0; border-radius: 7px; background: var(--line); transition: background .12s; }
+  .sw span::after { content: ''; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #fff; transition: transform .12s; }
+  .sw input:checked + span { background: var(--accent); }
+  .sw input:checked + span::after { transform: translateX(12px); }
+  select, input[type=number] { font: inherit; color: var(--fg); background: var(--field); border: 1px solid transparent; border-radius: 4px; height: 22px; padding: 0 4px; }
+  select:focus, input:focus { outline: none; border-color: var(--accent); }
+  select { width: 104px; flex: none; }
+  input[type=number] { width: 56px; }
+  .group { display: flex; flex-direction: column; gap: 2px; }
+  .group .row label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cap { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+  .off .feat { opacity: .45; pointer-events: none; }
+  .k { color: var(--muted); }
+  button { font: inherit; color: var(--fg); background: var(--field); border: 0; border-radius: 4px; height: 22px; padding: 0 8px; cursor: pointer; white-space: nowrap; }
+  button.icon { width: 22px; padding: 0; font-size: 13px; line-height: 22px; }
+  button:active { opacity: .7; }
+  details summary { cursor: pointer; color: var(--muted); list-style: none; }
+  details summary::-webkit-details-marker { display: none; }
+  .diag { color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 6px; word-break: break-all; cursor: pointer; }
+  /* Compact mode: a single 36 px strip. */
+  .compact .wrap { padding: 6px 8px; }
+  .compact .full { display: none; }
+  .compact .title { font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="wrap" id="root">
+  <div class="row">
+    <span class="left"><span class="dot" id="dot" title="Disconnected"></span><span class="title">Snapfeel</span></span>
+    <span class="left">
+      <button class="icon" id="bg" title="Hide the panel and keep running">⤓</button>
+      <button class="icon" id="compactBtn" title="Compact mode">–</button>
+      <label class="sw" title="Haptics on/off"><input type="checkbox" id="enabled"><span></span></label>
+    </span>
+  </div>
+  <div class="full">
+    <div class="row">
+      <span class="status"><span id="conn">Disconnected</span></span>
+      <button id="test" title="Send a test pulse">Test</button>
+    </div>
+  </div>
+  <hr class="full">
+  <div class="full feat group" id="relevant"><div class="cap">Alignments</div></div>
+  <div class="full feat group" id="generic"><div class="cap">Generic guides</div></div>
+  <hr class="full">
+  <div class="full feat">
+    <div class="row">
+      <label><span class="sw"><input type="checkbox" id="axisX"><span></span></span>X axis</label>
+      <label><span class="sw"><input type="checkbox" id="axisY"><span></span></span>Y axis</label>
+    </div>
+    <div class="row"><span class="k">Tolerance (screen px)</span><input type="number" id="tolerance" min="0" max="8" step="0.25"></div>
+    <div class="row"><span class="k">Cooldown (ms)</span><input type="number" id="cooldown" min="0" max="1000" step="10"></div>
+    <div class="row"><label><span class="sw"><input type="checkbox" id="poll"><span></span></span>Continuous sampling (lower latency)</label></div>
+    <div class="row"><span class="k">Indicator without panel</span><select id="indicator" title="How Snapfeel looks while it runs without its panel"><option value="mini">Mini (corner)</option><option value="figma">Figma bar</option></select></div>
+  </div>
+  <details id="details" class="full">
+    <summary>Diagnostics ▸</summary>
+    <div class="diag" id="diag">—</div>
+    <div class="diag" id="lastbg"></div>
+  </details>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var URL = 'wss://local.jmw.nz:41443/ws';
+  var PATTERNS = ['sharp_collision', 'sharp_state_change', 'knock', 'damp_collision', 'mad', 'ringing',
+    'subtle_collision', 'completed', 'jingle', 'damp_state_change', 'firework', 'happy_alert', 'wave',
+    'angry_alert', 'square'];
+  var RELEVANT = [
+    ['grids', 'Layout grid columns'],
+    ['frameCenter', 'Frame center'],
+    ['centers', 'Object centers'],
+    ['edges', 'Object edges'],
+    ['spacing', 'Equal spacing']
+  ];
+  var GENERIC = [
+    ['frameEdges', 'Frame edges'],
+    ['squareGrid', 'Uniform grid'],
+    ['guides', 'Ruler guides']
+  ];
+  var FAST_MS = 8, IDLE_MS = 100;  // sampling clock: while moving / at rest
+  // Pre-allocated one-byte payloads: zero allocation per pulse.
+  var BUF = PATTERNS.map(function (_, i) { return new Uint8Array([i]); });
+
+  var settings = null, mode = 'panel';
+  var ws = null, retry = 500, retryTimer = null, connOk = null;
+  var selCount = 0, targets = 0, sent = 0;
+  var $ = function (id) { return document.getElementById(id); };
+  var post = function (m) { parent.postMessage({ pluginMessage: m }, '*'); };
+
+  // ---------- WebSocket ----------
+  function setConn(state, text) {
+    $('dot').className = 'dot' + (state === 'on' ? ' on' : state === 'wait' ? ' wait' : '');
+    $('dot').title = text;
+    $('conn').textContent = text;
+  }
+  function report(ok) { if (ok !== connOk) { connOk = ok; post({ type: 'conn', ok: ok }); helperSend({ type: 'haptic', ok: ok }); } }
+  function connect() {
+    clearTimeout(retryTimer);
+    setConn('wait', 'Connecting…');
+    try { ws = new WebSocket(URL); } catch (e) { report(false); scheduleRetry(); return; }
+    ws.binaryType = 'arraybuffer';
+    ws.onopen = function () { retry = 500; setConn('on', 'Connected'); report(true); };
+    ws.onclose = function () { setConn('off', 'Haptics server not found'); report(false); scheduleRetry(); };
+    ws.onerror = function () { /* onclose follows */ };
+  }
+  function scheduleRetry() {
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(connect, retry);
+    retry = Math.min(retry * 2, 8000);
+  }
+  function pulse(i) {
+    if (ws && ws.readyState === 1) { ws.send(BUF[i]); sent++; }
+  }
+
+  // ---------- UI ----------
+  function patternSelect(value) {
+    var s = document.createElement('select');
+    PATTERNS.forEach(function (p, i) {
+      var o = document.createElement('option'); o.value = i; o.textContent = i + ' · ' + p.replace(/_/g, ' ');
+      s.appendChild(o);
+    });
+    s.value = value;
+    return s;
+  }
+  function buildGroup(hostId, list) {
+    var host = $(hostId);
+    while (host.children.length > 1) host.removeChild(host.lastChild);
+    list.forEach(function (f) {
+      var cfg = settings.features[f[0]];
+      var row = document.createElement('div'); row.className = 'row';
+      var lab = document.createElement('label');
+      lab.innerHTML = '<span class="sw"><input type="checkbox"><span></span></span>';
+      lab.appendChild(document.createTextNode(f[1]));
+      lab.title = f[1];
+      var cb = lab.querySelector('input'); cb.checked = cfg.on;
+      cb.onchange = function () { cfg.on = cb.checked; save(); };
+      var sel = patternSelect(cfg.pattern);
+      sel.onchange = function () { cfg.pattern = +sel.value; save(); pulse(cfg.pattern); };
+      row.appendChild(lab); row.appendChild(sel);
+      host.appendChild(row);
+    });
+  }
+  function render() {
+    $('enabled').checked = settings.enabled;
+    $('axisX').checked = settings.axisX;
+    $('axisY').checked = settings.axisY;
+    $('tolerance').value = settings.tolerance;
+    $('cooldown').value = settings.cooldown;
+    $('poll').checked = settings.poll;
+    $('indicator').value = settings.indicator === 'figma' ? 'figma' : 'mini';
+    buildGroup('relevant', RELEVANT);
+    buildGroup('generic', GENERIC);
+    applyMode();
+  }
+  function applyMode() {
+    document.body.classList.toggle('compact', !!settings.compact);
+    $('root').classList.toggle('off', !settings.enabled);
+    $('compactBtn').textContent = settings.compact ? '+' : '–';
+    $('compactBtn').title = settings.compact ? 'Expand' : 'Compact mode';
+    fitHeight();
+  }
+  // Preferences are saved on every change (clientStorage, survives restarts).
+  function save() {
+    post({ type: 'settings', settings: settings }); applyMode(); updateClock();
+    if (settings.enabled !== helperEnabled) { helperEnabled = settings.enabled; helperSend({ type: 'enabled', value: settings.enabled }); }
+  }
+  function bindToggle(id) { $(id).onchange = function () { settings[id] = $(id).checked; save(); }; }
+  function bindNumber(id, min, max) {
+    $(id).onchange = function () {
+      var v = parseFloat($(id).value); if (isNaN(v)) v = min;
+      settings[id] = Math.max(min, Math.min(max, v)); $(id).value = settings[id]; save();
+    };
+  }
+  ['enabled', 'axisX', 'axisY', 'poll'].forEach(bindToggle);
+  bindNumber('tolerance', 0, 8);
+  bindNumber('cooldown', 0, 1000);
+  $('test').onclick = function () { pulse(settings ? settings.features.edges.pattern : 6); };
+  $('compactBtn').onclick = function () { settings.compact = !settings.compact; save(); };
+  $('indicator').onchange = function () { settings.indicator = $('indicator').value; save(); };
+  $('bg').onclick = function () { mode = settings.indicator === 'figma' ? 'background' : 'mini'; post({ type: 'background' }); };
+  $('details').ontoggle = fitHeight;
+  $('diag').onclick = function () { sent = 0; post({ type: 'resetStats' }); };
+
+  var lastH = 0, lastW = 0;
+  function fitHeight() {
+    if (!settings || mode !== 'panel') return;   // background / mini: size fixed by the main thread
+    var w = settings && settings.compact ? 210 : 280;
+    var h = Math.ceil($('root').getBoundingClientRect().height);
+    if (h && (h !== lastH || w !== lastW)) { lastH = h; lastW = w; post({ type: 'resize', width: w, height: h }); }
+  }
+  if (window.ResizeObserver) new ResizeObserver(fitHeight).observe($('root'));
+
+  // ---------- sampling clock ----------
+  // Adaptive: idle rate at rest, fast rate while the selection moves, off with no selection.
+  // Only used as a fallback when the main thread has no timers (mainClock false).
+  var clock = null, clockMs = 0, fast = false, mainClock = false;
+  function tick() { post({ type: 'tick' }); }
+  function updateClock() {
+    var want = !mainClock && settings && settings.enabled && settings.poll && selCount > 0;
+    var ms = want ? (fast ? FAST_MS : IDLE_MS) : 0;
+    if (ms === clockMs) return;
+    if (clock) { clearInterval(clock); clock = null; }
+    clockMs = ms;
+    if (ms) clock = setInterval(tick, ms);
+  }
+
+  // Diagnostics, 1 Hz, only while the panel is open and expanded.
+  setInterval(function () {
+    if (mode === 'panel' && $('details').open && !settings.compact) post({ type: 'stats' });
+  }, 1000);
+
+  function fmtStats(s) {
+    return 'events ' + s.events + ' · samples ' + s.polls + ' · moves ' + s.moves + ' · pulses ' + s.pulses +
+      (s.recovered ? ' · recoveries ' + s.recovered : '') +
+      (s.caught ? ' · contained errors ' + s.caught + ' (' + s.lastCaught + ')' : '') +
+      (s.log && s.log.length ? ' [' + s.log.join(' ') + ']' : '');
+  }
+
+  window.onmessage = function (e) {
+    var m = e.data && e.data.pluginMessage; if (!m) return;
+    if (m.type === 'chipMoved') { helperSend({ type: 'chipPos', anchor: m.anchor }); return; }
+    if (m.type === 'where') { helperSend({ type: 'where' }); return; }
+    if (m.type === 'pulse') { if (settings && settings.enabled) pulse(m.pattern); }
+    else if (m.type === 'selection') { selCount = m.count; targets = m.targets; updateClock(); }
+    else if (m.type === 'rate') { fast = m.fast; updateClock(); }
+    else if (m.type === 'init') {
+      settings = m.settings; mode = m.mode; mainClock = !!m.mainClock;
+      fileName = m.file || ''; command = m.command || ''; helperEnabled = settings.enabled;
+      helperConnect();
+      if (m.lastBackground) {
+        var lb = m.lastBackground;
+        $('lastbg').textContent = 'Last background session (' + new Date(lb.at).toLocaleTimeString() + '): ' +
+          fmtStats(lb.stats) + (lb.stats.t ? ' · t(ms) ' + lb.stats.t.join(' ') : '');
+      }
+      render(); updateClock();
+    }
+    else if (m.type === 'stats') {
+      var s = m.stats;
+      $('diag').textContent = fmtStats(s) + ' · sent ' + sent + ' · selection ' + selCount +
+        ' · lines ' + targets + ' · clock ' + (mainClock ? 'main' : 'iframe') + ' · zoom ' + m.zoom.toFixed(2) + (m.err ? ' · err ' + m.err : '') +
+        (s.t ? ' · t(ms) ' + s.t.join(' ') : '') + '  (click to reset)';
+    }
+  };
+
+  // ---------- menu-bar helper (optional) ----------
+  // Control channel only: presence (which documents run the plugin), the global
+  // on/off switch and haptic-server status. Haptics never go through it.
+  // Without the helper the plugin works exactly as before.
+  var HELPER_ENABLED = true;   // set to false by scripts/build-plugin.py for the Community build
+  var HELPER_URL = 'ws://localhost:41445';
+  var helper = null, helperRetry = 1000, helperTimer = null, helperEnabled = null;
+  var fileName = '', command = '';
+  var instanceId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  var bootAt = Date.now();
+  function helperSend(msg) {
+    if (helper && helper.readyState === 1) { try { helper.send(JSON.stringify(msg)); } catch (e) {} }
+  }
+  function helperConnect() {
+    if (!HELPER_ENABLED) return;   // Community build: no local helper, no localhost access
+    clearTimeout(helperTimer);
+    try { helper = new WebSocket(HELPER_URL); } catch (e) { helperLater(); return; }
+    helper.onopen = function () {
+      helperRetry = 1000;
+      helperSend({ type: 'hello', id: instanceId, file: fileName, command: command, mode: mode,
+        enabled: settings.enabled, haptic: connOk === true, uptime: Date.now() - bootAt });
+      $('conn').title = 'Helper app connected';
+    };
+    helper.onmessage = function (e) {
+      var m; try { m = JSON.parse(e.data); } catch (err) { return; }
+      if (m.type === 'figmaWindow' || m.type === 'chipPos') { post(m); return; }   // chip geometry, for the main thread
+      if (m.type === 'enabled' && settings && settings.enabled !== m.value) {
+        settings.enabled = !!m.value; helperEnabled = settings.enabled;
+        $('enabled').checked = settings.enabled;
+        post({ type: 'settings', settings: settings }); applyMode(); updateClock();
+      }
+    };
+    helper.onclose = function () { $('conn').title = ''; helperLater(); };
+    helper.onerror = function () { /* onclose follows */ };
+  }
+  // Slow, capped retry: costs nothing when the helper is not installed.
+  function helperLater() {
+    clearTimeout(helperTimer);
+    helperTimer = setTimeout(helperConnect, helperRetry);
+    helperRetry = Math.min(helperRetry * 2, 15000);
+  }
+
+  connect();
+})();
+</script>
+</body>
+</html>

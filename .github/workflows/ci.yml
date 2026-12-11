@@ -1,0 +1,19 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Plugin tests
+        run: for t in tests/*.mjs; do node "$t" plugin/code.js | tail -1 | grep -q PASS || exit 1; done
+      - name: Build plugins
+        run: node scripts/build-plugin.mjs
+      - name: Build helper (ad-hoc)
+        run: SIGN=adhoc helper/build.sh
+      - name: Installer syntax
+        run: bash -n scripts/install.sh && bash -n scripts/uninstall.sh

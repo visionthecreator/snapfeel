@@ -1,0 +1,9 @@
+{
+  "version": "1.0.0",
+  "pluginName": "Snapfeel",
+  "companionPluginName": "Snapfeel (Auto-start)",
+  "helperName": "Snapfeel Helper",
+  "bundleId": "io.github.snapfeel.helper",
+  "githubRepo": "visionthecreator/snapfeel",
+  "communityPluginId": null
+}

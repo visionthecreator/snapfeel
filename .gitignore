@@ -1,0 +1,12 @@
+# Build output
+dist/
+helper/build/
+# Signing material must never be committed (it lives outside the repo by default)
+*.keychain-db
+*.p12
+*.pem
+keychain-password
+certificate.sha1
+snapfeel-signing/
+.DS_Store
+node_modules/

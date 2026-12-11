@@ -683,8 +683,9 @@ function placePanel(w, h) {
 // corner when the window is resized, and it is always clamped inside the window.
 // The helper (if running) reports the window size and where Figma's "?" button is;
 // without it the chip goes to the bottom-right corner of the canvas area.
-var CHIP_W = 80, CHIP_H = 26 + MINI_H;   // outer size of the indicator window (Figma's header + strip)
-var CHIP_CX = 40, CHIP_CY = 12;   // centre of Figma's header from the window's top-left (measured on screen)
+var CHIP_W = MINI_W, CHIP_H = 42 + MINI_H;   // outer size of the indicator window: Figma's 42 px header + strip (measured on screen)
+var CHIP_CX = 35, CHIP_CY = 21;   // centre of Figma's header from the window's top-left
+var CHIP_KEY = 'chipPos2';         // v2: the default moved from over "?" to the corner
 var chip = { anchor: null, win: null, last: null, watch: null, ready: false };
 
 function viewMap() {
@@ -698,10 +699,9 @@ function chipArea(m) {
   // Without it: the visible canvas area.
   return { w: m.ox + m.b.width * m.z, h: m.oy + m.b.height * m.z, tabBar: 0 };
 }
+var CHIP_MARGIN = 12;              // default spot: bottom-right corner, same right and bottom margin
 function chipDefault(a) {
-  var h = chip.win && chip.win.help;
-  if (h) return { x: h.x + h.w / 2 - CHIP_CX, y: h.y - a.tabBar + h.h / 2 - CHIP_CY };   // centred over "?"
-  return { x: a.w - 16 - CHIP_W, y: a.h - 16 - CHIP_H };
+  return { x: a.w - CHIP_MARGIN - CHIP_W, y: a.h - CHIP_MARGIN - CHIP_H };
 }
 function fromAnchor(an, a) {
   return { x: an.ax === 'r' ? a.w - an.dx : an.dx, y: an.ay === 'b' ? a.h - an.dy : an.dy };
@@ -733,12 +733,12 @@ function watchChip() {
     if (Math.abs(p.x - chip.last.x) < 1 && Math.abs(p.y - chip.last.y) < 1) return;
     chip.last = p;
     chip.anchor = toAnchor(p, chipArea(viewMap()));
-    figma.clientStorage.setAsync('chipPos', chip.anchor).catch(function () {});
+    figma.clientStorage.setAsync(CHIP_KEY, chip.anchor).catch(function () {});
     send({ type: 'chipMoved', anchor: chip.anchor });   // the UI tells the helper
   }, 1000);
 }
 function chipStart() {
-  figma.clientStorage.getAsync('chipPos').catch(function () { return null; }).then(function (saved) {
+  figma.clientStorage.getAsync(CHIP_KEY).catch(function () { return null; }).then(function (saved) {
     if (uiState === 'closed') return;
     if (saved && saved.ax) chip.anchor = saved;
     // Wait briefly for the helper's window geometry; place anyway if it does not come.

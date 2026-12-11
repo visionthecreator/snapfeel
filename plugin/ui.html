@@ -66,8 +66,8 @@
   <div class="row">
     <span class="left"><span class="dot" id="dot" title="Disconnected"></span><span class="title">Snapfeel</span></span>
     <span class="left">
-      <button class="icon" id="bg" title="Collapse to the small indicator (keeps running)">⤓</button>
-      <button class="icon" id="compactBtn" title="Compact mode">–</button>
+      <button class="icon" id="compactBtn" title="Compact panel">↕</button>
+      <button class="icon" id="bg" title="Minimize to the small indicator (keeps running)" aria-label="Minimize">–</button>
       <label class="sw" title="Haptics on/off"><input type="checkbox" id="enabled"><span></span></label>
     </span>
   </div>
@@ -198,8 +198,7 @@
   function applyMode() {
     document.body.classList.toggle('compact', !!settings.compact);
     $('root').classList.toggle('off', !settings.enabled);
-    $('compactBtn').textContent = settings.compact ? '+' : '–';
-    $('compactBtn').title = settings.compact ? 'Expand' : 'Compact mode';
+    $('compactBtn').title = settings.compact ? 'Full panel' : 'Compact panel';
     document.body.classList.toggle('mini', mode === 'mini');
     if (!settings.enabled) $('miniDot').className = 'dot paused';
     else $('miniDot').className = $('dot').className.replace(' paused', '');

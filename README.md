@@ -69,8 +69,8 @@ open the setup window again.
 - **Settings:** click the indicator, or the menu-bar icon → *Snapfeel Settings…*, or *Plugins → Snapfeel → Open panel*.
   Choose which alignments you feel, the waveform for each, the tolerance and the cooldown.
   Settings are saved and shared by all your files.
-- **Small indicator:** while Snapfeel runs, a tiny indicator sits over Figma's **?** button.
-  Click **Settings** on it to open the panel; **⤓** in the panel shrinks it back. Drag it by its
+- **Small indicator:** while Snapfeel runs, a tiny indicator sits in the bottom-right corner.
+  Click **Settings** on it to open the panel; **–** (Minimize) in the panel shrinks it back. Drag it by its
   top bar anywhere; it remembers the place.
 - **Turn it off:** the switch in the panel, or the menu-bar icon → *Haptic Feedback*.
 

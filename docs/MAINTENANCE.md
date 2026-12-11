@@ -61,7 +61,7 @@ Every release must keep these working; the tests and `dev-install.sh` check most
 
 - Haptic engine and waveforms (`tests/enginetest2.mjs`, `clocktest.mjs`)
 - Deleted nodes and UI lifecycle never crash the plugin (`removaltest.mjs`, `uilifecycletest.mjs`)
-- Indicator: click → settings, ⤓ → back to the remembered spot (`indicatortest.mjs`)
+- Indicator: click → settings, – (Minimize) → back to the remembered spot; default 12 px from the bottom-right corner (`indicatortest.mjs`)
 - Preferences persist (plugin `clientStorage`; the plugin id must never change)
 - Auto-start and Accessibility permission (bundle id and signing certificate must never change)
 

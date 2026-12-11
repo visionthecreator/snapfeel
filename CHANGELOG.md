@@ -4,6 +4,14 @@ Add changes under "Unreleased" as you make them; `scripts/release.sh` turns it i
 
 ## Unreleased
 
+## 1.0.1 — 2026-12-11
+
+- The indicator now starts in the bottom-right corner, 12 px from the right and bottom edges,
+  and stays there when the Figma window is resized. A spot you choose by dragging is still remembered.
+- Clear **–** (Minimize) button in the panel: it returns to the indicator instantly, at the same
+  spot, without restarting the plugin or touching the haptic connection. Figma's × still closes Snapfeel.
+  The compact-panel toggle is now **↕**.
+
 ## 1.0.0 — first public release
 
 - Haptic ticks on the MX Master 4 when the selection aligns with: object edges and centers,

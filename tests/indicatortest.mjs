@@ -42,7 +42,7 @@ ok(w.lastMode() === 'mini', 'UI told it is in indicator mode');
 
 // 2) The user drags the indicator: the spot is saved.
 w.move(900, 700); await wait(20);
-const saved = w.store.chipPos;
+const saved = w.store.chipPos2;
 ok(saved && saved.ax === 'r' && saved.ay === 'b', 'manual move saved, anchored to the nearest corner (' + JSON.stringify(saved) + ')');
 
 // 3) Click → panel opens in place, inside the window.
@@ -56,7 +56,7 @@ ok(p.x > 500 && p.y > 300, 'panel opened where the indicator was (bottom-right),
 
 // 4) While the panel is open, its position is not taken as a manual indicator move.
 await wait(30);
-ok(JSON.stringify(w.store.chipPos) === JSON.stringify(saved), 'panel position not saved as the indicator position');
+ok(JSON.stringify(w.store.chipPos2) === JSON.stringify(saved), 'panel position not saved as the indicator position');
 w.fromUI({ type: 'resize', width: 280, height: 420 });
 ok(w.pos().y + 420 <= 800, 'panel growing taller stays inside the window');
 
@@ -66,14 +66,14 @@ ok(w.lastMode() === 'mini', 'collapse returns to indicator mode');
 ok(w.sizes.at(-1)[0] === 70 && w.sizes.at(-1)[1] === 20, 'indicator size restored');
 ok(Math.abs(w.pos().x - 900) < 1 && Math.abs(w.pos().y - 700) < 1, 'indicator back at the spot the user chose (' + w.pos().x + ',' + w.pos().y + ')');
 await wait(30);
-ok(JSON.stringify(w.store.chipPos) === JSON.stringify(saved), 'collapsing does not change the saved spot');
+ok(JSON.stringify(w.store.chipPos2) === JSON.stringify(saved), 'collapsing does not change the saved spot');
 
 // 6) Expand twice / when already open: harmless.
 w.fromUI({ type: 'expand' }); w.fromUI({ type: 'expand' });
 ok(w.errors.length === 0 && w.lastMode() === 'panel', 'repeated expand is harmless');
 
 // 7) Restart (new document / Figma restart): the saved spot is used.
-const w2 = world({ store: { chipPos: saved } });
+const w2 = world({ store: { chipPos2: saved } });
 await wait(30);
 ok(Math.abs(w2.pos().x - 900) < 1 && Math.abs(w2.pos().y - 700) < 1, 'saved spot restored after a restart');
 
@@ -88,6 +88,18 @@ ok(w3.shown() && w3.lastMode() === 'panel', 'expand shows the panel from the hid
 const w4 = world(); await wait(20); w4.kill();
 w4.fromUI({ type: 'expand' }); await wait(20);
 ok(w4.errors.length === 0, 'expand with the UI gone: no uncaught error (' + (w4.errors[0] || '') + ')');
+
+// 10) Default spot: bottom-right corner, 12 px from the right and bottom (outer window 70×62);
+//     it follows the corner when Figma's window is resized. An old "chipPos" (v1) is ignored.
+const w5 = world({ store: { chipPos: { ax: 'l', ay: 't', dx: 5, dy: 5 } } });
+w5.fromUI({ type: 'figmaWindow', info: { w: 1200, h: 830, top: 30 } }); await wait(30);
+ok(w5.pos().x === 1200 - 12 - 70 && w5.pos().y === 800 - 12 - 62, 'default: 12 px right and bottom margins (' + w5.pos().x + ',' + w5.pos().y + ')');
+w5.fromUI({ type: 'figmaWindow', info: { w: 1000, h: 660, top: 30 } }); await wait(30);
+ok(w5.pos().x === 1000 - 12 - 70 && w5.pos().y === 630 - 12 - 62, 'window resized: still 12 px from the corner (' + w5.pos().x + ',' + w5.pos().y + ')');
+ok(!w5.store.chipPos2, 'resize is not taken as a manual move');
+w5.fromUI({ type: 'expand' }); w5.fromUI({ type: 'background' });
+ok(w5.pos().x === 918 && w5.pos().y === 556, 'minimize returns exactly to the previous spot');
+ok(w5.errors.length === 0, 'no errors (default corner)');
 
 ok(w.errors.length + w2.errors.length + w3.errors.length === 0, 'no uncaught errors overall');
 console.log(failures ? failures + ' FAILED' : 'ALL PASS');

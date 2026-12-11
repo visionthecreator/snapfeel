@@ -10,3 +10,4 @@ certificate.sha1
 snapfeel-signing/
 .DS_Store
 node_modules/
+local.config.json

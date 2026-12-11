@@ -33,6 +33,7 @@ for t in tests/*.mjs; do node "$t" plugin/code.js; done
 - `clocktest.mjs`: sampling clock selection.
 - `removaltest.mjs`: deleted nodes during moves (the `in get_parent` class of errors).
 - `uilifecycletest.mjs`: UI not ready or closed (the `No UI to send a message to` class).
+- `indicatortest.mjs`: indicator ⇄ panel, remembered position.
 
 ## Helper
 
@@ -64,6 +65,6 @@ Test hooks: `--version`; `--render-setup out.png` draws the setup window and qui
 
 ## Releasing
 
-See [PUBLISHING.md](PUBLISHING.md) for the full checklist, naming, icon, GitHub and Figma Community.
+Day-to-day workflow and releases: [MAINTENANCE.md](MAINTENANCE.md). First-time setup: [PUBLISHING.md](PUBLISHING.md) for the full checklist, naming, icon, GitHub and Figma Community.
 Releases are built and signed locally on purpose: the signing key never goes to CI.
 CI (`.github/workflows/ci.yml`) only runs the tests and an ad-hoc build.

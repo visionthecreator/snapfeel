@@ -22,13 +22,23 @@ enum Install {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/\(productName)")
     }
-    static var pluginDir: URL { supportDir.appendingPathComponent("Figma Plugin") }
+    /// Where Figma loads the companion plugin from. A local development build can point it at
+    /// another folder (Info.plist SFPluginDir, set by scripts/dev-install.sh).
+    static var pluginDir: URL {
+        if let p = Bundle.main.object(forInfoDictionaryKey: "SFPluginDir") as? String, !p.isEmpty {
+            return URL(fileURLWithPath: (p as NSString).expandingTildeInPath)
+        }
+        return supportDir.appendingPathComponent("Figma Plugin")
+    }
     static var manifestURL: URL { pluginDir.appendingPathComponent("manifest.json") }
 
     /// Copies the plugin bundled in the app to ~/Library/Application Support/<product>/Figma Plugin.
     /// Files are overwritten in place (not deleted first) so Figma's file watcher hot-reloads
     /// the plugin after an update. Unchanged files are not touched.
     static func syncPlugin() {
+        // Local development builds: scripts/dev-install.sh copies the plugin itself, and the
+        // helper must not touch that folder (it may be in Documents, which macOS protects).
+        if let p = Bundle.main.object(forInfoDictionaryKey: "SFPluginDir") as? String, !p.isEmpty { return }
         guard let src = Bundle.main.url(forResource: "Figma Plugin", withExtension: nil) else {
             log("embedded plugin missing"); return
         }

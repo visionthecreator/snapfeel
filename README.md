@@ -66,11 +66,12 @@ open the setup window again.
 ## Use
 
 - **Just design.** Move, resize or nudge objects; the mouse ticks when an edge or center aligns.
-- **Settings:** *Plugins → Snapfeel → Open panel* (or the menu-bar icon → *Plugin Settings in Figma…*).
+- **Settings:** click the indicator, or the menu-bar icon → *Snapfeel Settings…*, or *Plugins → Snapfeel → Open panel*.
   Choose which alignments you feel, the waveform for each, the tolerance and the cooldown.
   Settings are saved and shared by all your files.
-- **Small indicator:** while Snapfeel runs, a tiny chip sits over Figma's **?** button.
-  Drag it anywhere; it remembers the place.
+- **Small indicator:** while Snapfeel runs, a tiny indicator sits over Figma's **?** button.
+  Click **Settings** on it to open the panel; **⤓** in the panel shrinks it back. Drag it by its
+  top bar anywhere; it remembers the place.
 - **Turn it off:** the switch in the panel, or the menu-bar icon → *Haptic Feedback*.
 
 ## Update

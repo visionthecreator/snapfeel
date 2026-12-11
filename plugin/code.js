@@ -599,16 +599,20 @@ figma.ui.onmessage = function (msg) {
   else if (t === 'resetStats') stats = newStats();
   else if (t === 'resize' && mode === 'panel') {
     withUI(function () { figma.ui.resize(msg.width || 280, Math.max(36, Math.min(800, msg.height | 0))); });
+    if (panelFromChip) placePanel(msg.width || 280, msg.height | 0);
   }
+  else if (t === 'expand') expand();
   else if (t === 'background') {
     // Leave the panel; the iframe (WebSocket + clock) keeps running either way.
+    panelFromChip = null;
     if (settings.indicator === 'figma') {
       mode = 'background';
+      send({ type: 'mode', mode: mode });
       withUI(function () { figma.ui.hide(); });
+      figma.notify('Snapfeel keeps running. To reopen the panel: Plugins → Snapfeel → Open panel', { timeout: 3000 });
     } else {
       toMini();
     }
-    figma.notify('Snapfeel keeps running. To reopen the panel: Plugins → Snapfeel → Open panel', { timeout: 3000 });
   }
   else if (t === 'figmaWindow') {
     chip.win = msg.info || null;
@@ -628,15 +632,47 @@ figma.ui.onmessage = function (msg) {
 // Figma shows its animated "Running <plugin> · Cancel" bar only while a plugin runs with
 // a hidden UI. A visible but minimal window (70×0: just Figma's tiny header with the
 // plugin icon and ×) replaces that bar with a small static chip in the bottom-right corner.
-var MINI_W = 70, MINI_H = 0;
+var MINI_W = 70, MINI_H = 20;     // content: one 20 px "Settings" strip under the header
 function cornerOfViewport() {
   var b = figma.viewport.bounds;   // canvas space; Figma keeps the window inside the viewport
   return { x: b.x + b.width, y: b.y + b.height };
 }
 function toMini() {
   mode = 'mini';
+  chip.last = null;                 // the panel's position is not a manual chip move
+  send({ type: 'mode', mode: mode });
   withUI(function () { figma.ui.resize(MINI_W, MINI_H); figma.ui.show(); });
-  chipStart();
+  if (chip.ready) placeChip(); else chipStart();
+}
+
+// Indicator → panel, in place: the panel opens where the indicator is (kept inside the
+// window), and collapsing goes back to the indicator's remembered spot.
+var PANEL_W = 280, PANEL_H = 360, panelFromChip = null;
+function expand() {
+  if (mode === 'panel' || uiState === 'closed') return;
+  var from = mode === 'mini' ? chip.last : null;
+  mode = 'panel';
+  chip.last = null;
+  panelFromChip = from ? { x: from.x, y: from.y } : null;
+  send({ type: 'mode', mode: mode });
+  withUI(function () {
+    figma.ui.resize(settings && settings.compact ? 210 : PANEL_W, PANEL_H);
+    figma.ui.show();
+  });
+  if (panelFromChip) placePanel(PANEL_W, PANEL_H);
+}
+function placePanel(w, h) {
+  if (mode !== 'panel' || uiState !== 'open' || !panelFromChip) return;
+  try {
+    var m = viewMap(), a = chipArea(m), hd = CHIP_H - MINI_H;    // hd = Figma's header height
+    // Keep the indicator's corner nearest to the window edge: grow up/left when it sits at the bottom/right.
+    var right = panelFromChip.x + CHIP_W / 2 > a.w / 2, bottom = panelFromChip.y + CHIP_H / 2 > a.h / 2;
+    var x = right ? panelFromChip.x + CHIP_W - (w + CHIP_W - MINI_W) : panelFromChip.x;
+    var y = bottom ? panelFromChip.y + CHIP_H - (h + hd) : panelFromChip.y;
+    x = Math.max(0, Math.min(a.w - w - (CHIP_W - MINI_W), x));
+    y = Math.max(0, Math.min(a.h - h - hd, y));
+    figma.ui.reposition(m.b.x + (x - m.ox) / m.z, m.b.y + (y - m.oy) / m.z);
+  } catch (err) { lastErr = String(err); }
 }
 
 // ---- chip position ------------------------------------------------------------
@@ -647,8 +683,8 @@ function toMini() {
 // corner when the window is resized, and it is always clamped inside the window.
 // The helper (if running) reports the window size and where Figma's "?" button is;
 // without it the chip goes to the bottom-right corner of the canvas area.
-var CHIP_W = 80, CHIP_H = 26;     // outer size of the minimal plugin window (header only)
-var CHIP_CX = 40, CHIP_CY = 12;   // visual centre of the chip from its top-left (measured on screen)
+var CHIP_W = 80, CHIP_H = 26 + MINI_H;   // outer size of the indicator window (Figma's header + strip)
+var CHIP_CX = 40, CHIP_CY = 12;   // centre of Figma's header from the window's top-left (measured on screen)
 var chip = { anchor: null, win: null, last: null, watch: null, ready: false };
 
 function viewMap() {

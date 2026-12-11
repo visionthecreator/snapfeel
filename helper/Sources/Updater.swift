@@ -20,8 +20,11 @@ final class Updater {
     static let shared = Updater()
     static let zipName = "Snapfeel-Helper.zip"
 
+    /// Local development builds (scripts/dev-install.sh) never update themselves from GitHub.
+    static var enabled: Bool { Bundle.main.object(forInfoDictionaryKey: "SFUpdates") as? Bool ?? true }
+
     var automatic: Bool {
-        get { UserDefaults.standard.object(forKey: "autoUpdateCheck") as? Bool ?? true }
+        get { Self.enabled && (UserDefaults.standard.object(forKey: "autoUpdateCheck") as? Bool ?? true) }
         set { UserDefaults.standard.set(newValue, forKey: "autoUpdateCheck"); schedule() }
     }
     private var timer: Timer?
@@ -51,6 +54,10 @@ final class Updater {
     struct Release { let version: String; let notes: String; let zip: URL; let sums: URL; let page: URL }
 
     func check(interactive: Bool) {
+        guard Self.enabled else {
+            if interactive { alert("Local development build", "This copy is updated by scripts/dev-install.sh, not from GitHub.") }
+            return
+        }
         guard !busy else { return }
         busy = true
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "lastUpdateCheck")

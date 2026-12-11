@@ -794,7 +794,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         menu.addItem(.separator())
-        let settings = NSMenuItem(title: "Plugin Settings in Figma…", action: #selector(openPanel), keyEquivalent: ",")
+        let settings = NSMenuItem(title: "\(productName) Settings…", action: #selector(openPanel), keyEquivalent: ",")
         settings.target = self
         settings.isEnabled = figma.isRunning
         menu.addItem(settings)
@@ -834,8 +834,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func toggleEnabled() { setEnabled(!enabled, from: "menu") }
 
+    /// Opens the settings panel of the plugin running in the selected Figma tab without
+    /// restarting it (the plugin expands its indicator). Falls back to the menu command.
     @objc func openPanel() {
         bringFigmaForward {
+            if AXIsProcessTrusted(), let tab = self.figma.selectedTab(),
+               let inst = self.server.instances.values.first(where: { $0.tab.map { CFEqual($0, tab) } ?? false }) {
+                self.server.send(inst, ["type": "showPanel"])
+                log("open panel: expanded the running instance (\(inst.file))")
+                return
+            }
             let r = self.figma.run(panelCommandTitle)
             log("open panel: \(r)")
         }

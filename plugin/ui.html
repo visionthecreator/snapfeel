@@ -47,6 +47,13 @@
   details summary { cursor: pointer; color: var(--muted); list-style: none; }
   details summary::-webkit-details-marker { display: none; }
   .diag { color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 6px; word-break: break-all; cursor: pointer; }
+  /* Indicator (runs without the panel): one 20 px strip under Figma's header. Click = settings. */
+  #mini { display: none; width: 100%; height: 20px; padding: 0 6px; gap: 5px; align-items: center; justify-content: center;
+    border-radius: 0; background: transparent; color: var(--muted); font-size: 10px; }
+  #mini:hover { background: var(--field); color: var(--fg); }
+  #mini .dot.paused { background: transparent; box-shadow: inset 0 0 0 1px var(--muted); }
+  body.mini #root { display: none; }
+  body.mini #mini { display: flex; }
   /* Compact mode: a single 36 px strip. */
   .compact .wrap { padding: 6px 8px; }
   .compact .full { display: none; }
@@ -54,11 +61,12 @@
 </style>
 </head>
 <body>
+<button id="mini" title="Open Snapfeel settings"><span class="dot" id="miniDot"></span>Settings</button>
 <div class="wrap" id="root">
   <div class="row">
     <span class="left"><span class="dot" id="dot" title="Disconnected"></span><span class="title">Snapfeel</span></span>
     <span class="left">
-      <button class="icon" id="bg" title="Hide the panel and keep running">⤓</button>
+      <button class="icon" id="bg" title="Collapse to the small indicator (keeps running)">⤓</button>
       <button class="icon" id="compactBtn" title="Compact mode">–</button>
       <label class="sw" title="Haptics on/off"><input type="checkbox" id="enabled"><span></span></label>
     </span>
@@ -123,6 +131,9 @@
   function setConn(state, text) {
     $('dot').className = 'dot' + (state === 'on' ? ' on' : state === 'wait' ? ' wait' : '');
     $('dot').title = text;
+    $('miniDot').className = $('dot').className;
+    $('mini').title = 'Open Snapfeel settings · ' + text;
+    if (settings && !settings.enabled) $('miniDot').className = 'dot paused';
     $('conn').textContent = text;
   }
   function report(ok) { if (ok !== connOk) { connOk = ok; post({ type: 'conn', ok: ok }); helperSend({ type: 'haptic', ok: ok }); } }
@@ -189,6 +200,9 @@
     $('root').classList.toggle('off', !settings.enabled);
     $('compactBtn').textContent = settings.compact ? '+' : '–';
     $('compactBtn').title = settings.compact ? 'Expand' : 'Compact mode';
+    document.body.classList.toggle('mini', mode === 'mini');
+    if (!settings.enabled) $('miniDot').className = 'dot paused';
+    else $('miniDot').className = $('dot').className.replace(' paused', '');
     fitHeight();
   }
   // Preferences are saved on every change (clientStorage, survives restarts).
@@ -210,6 +224,7 @@
   $('compactBtn').onclick = function () { settings.compact = !settings.compact; save(); };
   $('indicator').onchange = function () { settings.indicator = $('indicator').value; save(); };
   $('bg').onclick = function () { mode = settings.indicator === 'figma' ? 'background' : 'mini'; post({ type: 'background' }); };
+  $('mini').onclick = function () { post({ type: 'expand' }); };
   $('details').ontoggle = fitHeight;
   $('diag').onclick = function () { sent = 0; post({ type: 'resetStats' }); };
 
@@ -252,6 +267,7 @@
     var m = e.data && e.data.pluginMessage; if (!m) return;
     if (m.type === 'chipMoved') { helperSend({ type: 'chipPos', anchor: m.anchor }); return; }
     if (m.type === 'where') { helperSend({ type: 'where' }); return; }
+    if (m.type === 'mode') { mode = m.mode; lastH = 0; if (settings) applyMode(); return; }
     if (m.type === 'pulse') { if (settings && settings.enabled) pulse(m.pattern); }
     else if (m.type === 'selection') { selCount = m.count; targets = m.targets; updateClock(); }
     else if (m.type === 'rate') { fast = m.fast; updateClock(); }
@@ -300,6 +316,7 @@
     helper.onmessage = function (e) {
       var m; try { m = JSON.parse(e.data); } catch (err) { return; }
       if (m.type === 'figmaWindow' || m.type === 'chipPos') { post(m); return; }   // chip geometry, for the main thread
+      if (m.type === 'showPanel') { post({ type: 'expand' }); return; }            // menu-bar "Snapfeel Settings…"
       if (m.type === 'enabled' && settings && settings.enabled !== m.value) {
         settings.enabled = !!m.value; helperEnabled = settings.enabled;
         $('enabled').checked = settings.enabled;

@@ -83,5 +83,6 @@ Every release must keep these working; the tests and `dev-install.sh` check most
 ## Accounts and ids
 
 - GitHub repository: `visionthecreator/snapfeel` (`version.json` → `githubRepo`)
-- Figma Community plugin id: `version.json` → `communityPluginId` (set after the first publish)
+- Figma Community plugin id: `1713332795207242868` (`version.json` → `communityPluginId`); the
+  Development entry "Snapfeel" in Figma points to `dist/community` (imported 2026-12-11)
 - License holder: Vision

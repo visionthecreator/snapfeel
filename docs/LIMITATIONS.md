@@ -13,8 +13,8 @@ These come from Figma, macOS or the haptics bridge, not from bugs we can fix in 
 - **Running the plugin again restarts it.** That's Figma's behavior; your settings are kept.
 - **One plugin per tab.** Figma runs one plugin at a time in each file. Running another plugin
   stops Snapfeel in that file (the Mac helper restarts it when you come back to the tab).
-- **Rarely, after a crash, a tab can't run plugins** ("Cannot create two CppVm objects").
-  Closing and reopening that file fixes it.
+- **A start that hangs inside Figma blocks plugins in that tab** ("Cannot create two CppVm
+  objects"). The Mac helper avoids it and tries to recover; otherwise, close and reopen that file.
 - **FigJam, Slides and Dev Mode** aren't supported, only Figma Design.
 
 ## Mac helper

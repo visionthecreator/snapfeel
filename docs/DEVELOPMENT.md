@@ -49,8 +49,9 @@ Diagnostics: `kill -USR1 $(pgrep -x SnapfeelHelper)` writes Figma's tab and menu
 
 Protocol on `ws://localhost:41445` (JSON):
 - plugin → helper: `hello {id, file, command, enabled}`, `enabled {value}`, `haptic {ok}`,
-  `chipPos {anchor}`, `where`
-- helper → plugin: `enabled {value}`, `figmaWindow {w, h, top, help}`, `chipPos {anchor}`
+  `chipPos {anchor}`, `where`, `visible {value}` (`hello` carries `visible` too)
+- helper → plugin: `enabled {value}`, `figmaWindow {w, h, top, help}`, `chipPos {anchor}`,
+  `where?` (is your tab on screen? Tells same-named tabs apart)
 
 ## Helper internals
 
@@ -62,6 +63,11 @@ Protocol on `ws://localhost:41445` (JSON):
 Test hooks: `--version`; `--render-setup out.png` draws the setup window and quits;
 `defaults write io.github.snapfeel.helper updateFeedURL <url>` and
 `installUpdatesSilently -bool true` let a local feed exercise the updater without dialogs.
+
+Starting the plugin (`ensureActiveDocument` → `attempt` → `checkStarted`): the command appears in
+Figma's menu before the document has loaded, and pressing it then hangs the start inside Figma. So the
+helper waits for the toolbar, allows one start at a time, expects the plugin's `hello` within 8 s,
+and otherwise cancels that start before trying again. Keep those rules when changing this code.
 
 ## Releasing
 

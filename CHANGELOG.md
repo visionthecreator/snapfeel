@@ -4,6 +4,16 @@ Add changes under "Unreleased" as you make them; `scripts/release.sh` turns it i
 
 ## Unreleased
 
+## 1.0.2 — 2026-12-12
+
+- Fixed "An error occurred while running this plugin" when opening a file (Mac helper). The helper
+  could start Snapfeel while Figma was still loading the document, which left that start hanging
+  inside Figma, and every later try in that tab failed. It now waits until the document is ready.
+- If a start still hangs, the helper cancels it and tries again by itself. If that doesn't work it
+  stops, instead of repeating the error, and the menu-bar icon tells you to reopen the tab.
+- Only one start at a time, and no more needless restarts when several tabs have the same name
+  (for example, several "Untitled").
+
 ## 1.0.1 — 2026-12-11
 
 - The indicator now starts in the bottom-right corner, 12 px from the right and bottom edges,

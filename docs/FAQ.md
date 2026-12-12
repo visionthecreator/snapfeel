@@ -35,8 +35,9 @@ You can install both; you don't need to.
 
 To start the plugin, the helper presses Figma's menu item **Plugins → … → Start automatically**,
 exactly as you would. macOS only lets an app press another app's menus with the Accessibility
-permission. The helper reads only Figma's menus, tabs and window size; it doesn't read your
-screen, keyboard or other apps. The source code is in [`helper/Sources/main.swift`](../helper/Sources/main.swift).
+permission. To know when a document is ready, or whether a start got stuck, it also looks at
+the controls in Figma's window (toolbar, Snapfeel's "Running… Cancel" bar), and presses that
+Cancel if needed. It stores nothing from them, and doesn't read your keyboard or other apps. The source code is in [`helper/Sources/main.swift`](../helper/Sources/main.swift).
 
 ## Is it safe?
 

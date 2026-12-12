@@ -7,6 +7,7 @@ Start with the **hand icon in your menu bar** (Mac helper). Its menu shows what'
 | *HapticWebPlugin: not found* | See [No vibration at all](#no-vibration-at-all). |
 | *Needs Accessibility permission* | See [Accessibility permission](#accessibility-permission). |
 | *Figma is not open* / *Waiting for a Figma document* | Open a design file in the Figma desktop app. |
+| *Close and reopen this Figma tab to start* | See [An error occurred while running this plugin](#an-error-occurred-while-running-this-plugin). |
 | *Active in N documents* | All good. |
 
 In Figma, the Snapfeel panel's dot is **green** when connected to the mouse, **red** when not.
@@ -45,6 +46,14 @@ In Figma, the Snapfeel panel's dot is **green** when connected to the mouse, **r
   *Applications*.
 - Is Figma in another language? The helper looks for the plugin in every menu, but if it still
   fails, open an issue with your Figma language.
+
+## "An error occurred while running this plugin"
+
+Figma shows this when an earlier start is stuck in that tab (its console says *Cannot create two
+CppVm objects at the same time*). Up to version 1.0.1 the Mac helper could cause it by starting
+Snapfeel while a file was still loading: update to 1.0.2 or later.
+
+To fix a tab that already shows it, close that tab and open the file again.
 
 ## Accessibility permission
 

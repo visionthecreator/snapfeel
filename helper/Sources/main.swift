@@ -72,6 +72,7 @@ final class Instance {
     var helloAt = Date()
     var tab: AXUIElement?     // Figma tab the instance runs in
     var uptime: Double = 0    // ms the plugin had been running when it said hello
+    var visible: Bool?        // its tab is the one on screen (answer to "where are you?")
     init(conn: NWConnection) { self.conn = conn }
 }
 
@@ -158,6 +159,7 @@ final class HelperServer {
             inst.haptic = obj["haptic"] as? Bool ?? false
             inst.helloAt = Date()
             inst.uptime = (obj["uptime"] as? Double) ?? 0
+            inst.visible = obj["visible"] as? Bool
             onHello?(inst)
             onNeedWindow?(inst)
             log("instance joined: \(inst.file) [\(inst.command)] tab=\(inst.tab != nil)")
@@ -174,6 +176,8 @@ final class HelperServer {
             }
         case "where":
             onNeedWindow?(inst)
+        case "visible":
+            inst.visible = obj["value"] as? Bool
         default: break
         }
         onChange?()
@@ -388,6 +392,66 @@ final class FigmaController {
         return nil
     }
 
+    /// Is the command in Figma's menu right now? (The Plugins menu says "Loading…" at first.)
+    func hasCommand(_ command: String) -> Bool { findCommand(command) != nil }
+
+    /// Has the selected document finished loading? Figma lists the plugins in its menu up to
+    /// a second or more BEFORE a document is ready, and a plugin started in that gap hangs
+    /// inside Figma for good. The editor's toolbar (a row of toggle buttons) only exists once
+    /// the document is open, whatever Figma's language is, so it is the signal.
+    func documentReady() -> Bool {
+        guard let win = window() else { return false }
+        var queue: [(AXUIElement, Int)] = [(win, 0)]
+        var head = 0, toggles = 0
+        while head < queue.count && head < 4000 {
+            let (el, depth) = queue[head]; head += 1
+            if (attr(el, kAXSubroleAttribute) as? String) == "AXToggleButton" {
+                toggles += 1
+                if toggles >= 6 { return true }     // the developer console alone has 2 or 3
+            }
+            if depth < 22 { queue.append(contentsOf: children(el).map { ($0, depth + 1) }) }
+        }
+        return false
+    }
+
+    /// Cancels a start of our plugin that hangs in Figma: presses the button in Figma's
+    /// "Running <plugin> · Cancel" bar. Only that bar is touched (never another plugin's).
+    /// Returns false when there is no such bar.
+    func cancelHungStart() -> Bool {
+        guard let win = window() else { return false }
+        var queue: [(AXUIElement, Int)] = [(win, 0)]
+        var head = 0
+        while head < queue.count && head < 6000 {
+            let (el, depth) = queue[head]; head += 1
+            if (attr(el, kAXRoleAttribute) as? String) == "AXStaticText" {
+                let text = (attr(el, kAXValueAttribute) as? String) ?? label(el)
+                // "Running Snapfeel (Auto-start)" in any language; the bare name is a window title.
+                if text.contains(pluginTitle), text != pluginTitle, text.count < pluginTitle.count + 40,
+                   let button = onlyButton(near: el) {
+                    return AXUIElementPerformAction(button, kAXPressAction as CFString) == .success
+                }
+            }
+            if depth < 30 { queue.append(contentsOf: children(el).map { ($0, depth + 1) }) }
+        }
+        return false
+    }
+    /// The single button that shares a small container with `el` (nil if there are several).
+    private func onlyButton(near el: AXUIElement) -> AXUIElement? {
+        var node = el
+        for _ in 0..<4 {
+            guard let p = attr(node, kAXParentAttribute) else { return nil }
+            node = p as! AXUIElement
+            var buttons: [AXUIElement] = []
+            func walk(_ e: AXUIElement, _ d: Int) {
+                if (attr(e, kAXRoleAttribute) as? String) == "AXButton" { buttons.append(e); return }
+                if d < 5 && buttons.count < 3 { children(e).forEach { walk($0, d + 1) } }
+            }
+            walk(node, 0)
+            if !buttons.isEmpty { return buttons.count == 1 ? buttons[0] : nil }
+        }
+        return nil
+    }
+
     enum RunResult { case ok, noFigma, noAccess, notFound, disabled, failed }
 
     func run(_ command: String) -> RunResult {
@@ -440,6 +504,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var accessTimer: Timer?
     var lastTab: AXUIElement?                      // selected Figma tab last seen
     var pending: (tab: AXUIElement, at: Date)?     // launched, waiting for the instance's hello
+    var unconfirmed: [AXUIElement] = []            // launched, but the user left the tab before the hello
+    var recoveries: [AXUIElement] = []             // tabs where a hung start was cancelled (one entry per time)
+    var stuck: [AXUIElement] = []                  // Figma cannot run plugins there until the tab is reopened
+    var attemptID = 0                              // only the newest start attempt goes on
     var hapticServerOK: Bool?
     var usr1: DispatchSourceSignal?
     var usr2: DispatchSourceSignal?
@@ -499,12 +567,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             // Only a plugin that has just started can be the one we launched
             // (reconnecting instances have been running for longer).
-            if let p = self.pending, Date().timeIntervalSince(p.at) < 8, inst.uptime < 5000 {
-                inst.tab = p.tab
+            let tabs = self.figma.allTabs()
+            if let p = self.pending, Date().timeIntervalSince(p.at) < self.startTimeout, inst.uptime < 5000 {
+                // Figma may have recreated the tab's element meanwhile: then it is the selected one.
+                inst.tab = tabs.contains { CFEqual($0, p.tab) } ? p.tab : self.figma.selectedTab()
                 self.pending = nil
+                self.recoveries.removeAll { self.same($0, p.tab) }
             } else {
-                let same = self.figma.allTabs().filter { self.figma.label($0) == inst.file }
-                inst.tab = same.count == 1 ? same[0] : nil
+                let same = tabs.filter { self.figma.label($0) == inst.file }
+                if same.count == 1 { inst.tab = same[0] }
+            }
+            if let t = inst.tab {
+                self.unconfirmed.removeAll { self.same($0, t) }
+                self.stuck.removeAll { self.same($0, t) }
             }
         }
         // An instance that leaves (Cancel, Detener, another plugin took the tab) is not
@@ -620,8 +695,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard isFigma(n) else { return }
         log("figma launched")
         figma.resetTabBar()
-        lastTab = nil
-        pending = nil
+        forgetTabs()
         // Start in the restored document even if Figma opens in the background.
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
             self?.ensureActiveDocument(reason: "figma launched")
@@ -632,8 +706,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         log("figma quit")
         figma.resetTabBar()
         stopTitleWatch()
-        lastTab = nil
-        pending = nil
+        forgetTabs()
         refreshIcon()
     }
 
@@ -669,52 +742,140 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // another display, editor not focused yet): one more try every 10 s, only
             // while Figma is in front.
             lastMiss = nil
-            ensureActiveDocument(reason: "menu late", attempt: 8)
+            ensureActiveDocument(reason: "menu late", patient: false)
         }
     }
     var lastMiss: Date?
+    let startTimeout = 8.0            // s without a hello = the start failed
+    let settleTime = 0.8              // s the document must stay ready before starting
+    let hiddenInterfaceWait = 20.0    // s to wait for the toolbar before starting anyway
 
     func covered(_ tab: AXUIElement) -> Bool {
         server.instances.values.contains { same($0.tab, tab) }
     }
 
+    func forgetTabs() {
+        attemptID += 1
+        lastTab = nil; pending = nil; lastMiss = nil
+        unconfirmed = []; recoveries = []; stuck = []
+    }
+
+    // Starting the plugin
+    //
+    // Figma has ONE plugin sandbox per tab. Pressing the command while a document is still
+    // loading makes the start hang inside Figma before any plugin code runs, and pressing it
+    // again on top of that fails with "An error occurred while running this plugin" (console:
+    // "Cannot create two CppVm objects at the same time") until the tab is reopened. Hence:
+    //  1. start only when the document is ready (documentReady), seen twice in a row;
+    //  2. one attempt at a time, and never a second press while one is unanswered;
+    //  3. a start that gives no sign of life is cancelled first, then repeated.
+
     /// Makes sure the selected tab has a running plugin instance.
-    func ensureActiveDocument(reason: String, force: Bool = false, attempt: Int = 0) {
+    /// `patient: false` = a single look, without the series of retries.
+    func ensureActiveDocument(reason: String, force: Bool = false, patient: Bool = true) {
+        attemptID += 1            // replaces any attempt still waiting
+        attempt(Attempt(id: attemptID, reason: reason, force: force, patient: patient))
+    }
+
+    struct Attempt {
+        let id: Int, reason: String, force: Bool, patient: Bool
+        var misses = 0                // looks without the command in the menu
+        var tab: AXUIElement?         // tab the two fields below refer to
+        var menuSince: Date?          // command first seen
+        var readySince: Date?         // command + document ready, without interruption
+        var asked = false
+    }
+
+    func again(_ a: Attempt, after s: Double) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + s) { [weak self] in self?.attempt(a) }
+    }
+
+    func attempt(_ from: Attempt) {
+        var a = from
+        guard a.id == attemptID else { return }
         // Works with Figma in the background too (menu items are pressed through
         // accessibility, Figma is not brought forward).
-        guard enabled || force, figma.isRunning, AXIsProcessTrusted() else { return }
-        guard let tab = figma.selectedTab() else {
-            // Window not readable yet (Figma still starting): try again like a missing menu.
-            if attempt < 8 {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-                    self?.ensureActiveDocument(reason: reason, force: force, attempt: attempt + 1)
-                }
-            }
-            return
-        }
-        lastTab = tab
-        if figma.isHomeTab(tab) { return }                      // file browser: nothing to run
-        if !force {
-            if covered(tab) { return }                          // already running there
-            // Tabs whose instance is unknown (ambiguous names, reconnects) are simply
-            // launched: Figma ignores the command when the plugin already runs in that tab,
-            // so this never restarts or duplicates it.
-            if let p = pending, same(p.tab, tab), Date().timeIntervalSince(p.at) < 8 { return } // launching
-        }
-        let r = figma.run(autoCommandTitle)
-        log("launch (\(reason), try \(attempt + 1)): \(r)")
-        if r == .ok { pending = (tab, Date()); lastMiss = nil; return }
+        guard enabled || a.force, figma.isRunning, AXIsProcessTrusted() else { return }
         // Figma rebuilds its menus when a tab becomes active, and right after launch it adds
         // the plugins only after ~20-30 s. Retry with growing gaps (~75 s in total).
-        let delays: [Double] = [1.5, 2, 3, 5, 8, 12, 18, 25]
-        if (r == .notFound || r == .disabled) && attempt >= delays.count { lastMiss = Date() }
-        if (r == .notFound || r == .disabled) && attempt < delays.count {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delays[attempt]) { [weak self] in
-                // Re-reads the selected tab: during loading Figma recreates its tab elements,
-                // and if the user switched tabs the new one is the right target anyway.
-                guard let self = self else { return }
-                self.ensureActiveDocument(reason: reason, force: force, attempt: attempt + 1)
+        let gaps: [Double] = [1, 1, 1.5, 2, 3, 5, 8, 12, 18, 25]
+        func miss() {
+            if a.patient && a.misses < gaps.count { a.misses += 1; again(a, after: gaps[a.misses - 1]) }
+            else { lastMiss = Date() }
+        }
+        guard let tab = figma.selectedTab() else { miss(); return }   // Figma still starting
+        lastTab = tab
+        if figma.isHomeTab(tab) { return }                      // file browser: nothing to run
+        if let p = pending, same(p.tab, tab) { return }         // started, the watchdog decides
+        if !a.force {
+            if covered(tab) { return }                          // already running there
+            if stuck.contains(where: { same($0, tab) }) { return }
+        }
+        // While loading, Figma recreates its tab elements; and the user may switch tabs.
+        if !same(a.tab, tab) { a.tab = tab; a.menuSince = nil; a.readySince = nil; a.asked = false }
+
+        guard figma.hasCommand(autoCommandTitle) else { a.menuSince = nil; a.readySince = nil; miss(); return }
+        let now = Date()
+        if a.menuSince == nil { a.menuSince = now }
+        if !figma.documentReady() {
+            a.readySince = nil
+            // With Figma's interface hidden there is no toolbar to look for: give up waiting.
+            if now.timeIntervalSince(a.menuSince!) < hiddenInterfaceWait { again(a, after: 0.5); return }
+        } else {
+            if a.readySince == nil { a.readySince = now }
+            if now.timeIntervalSince(a.readySince!) < settleTime { again(a, after: settleTime); return }
+        }
+
+        // Tabs can share a name ("Untitled"), so after a reconnection it may be unknown which
+        // instance is here. Ask before starting: a start would replace the running one.
+        let homeless = server.instances.values.filter { $0.tab == nil && $0.file == figma.label(tab) }
+        if !homeless.isEmpty && !a.force {
+            if !a.asked {
+                a.asked = true
+                homeless.forEach { $0.visible = nil; server.send($0, ["type": "where?"]) }
+                again(a, after: 0.4); return
             }
+            let here = homeless.filter { $0.visible == true }
+            if here.count == 1 { here[0].tab = tab; log("already running here: \(here[0].file)"); return }
+        }
+
+        // An earlier start here never answered: clear it before starting again.
+        if unconfirmed.contains(where: { same($0, tab) }) {
+            unconfirmed.removeAll { same($0, tab) }
+            if figma.cancelHungStart() {
+                log("cancelled an unanswered start")
+                again(a, after: 1.5); return
+            }
+        }
+        let r = figma.run(autoCommandTitle)
+        log("launch (\(a.reason)): \(r)")
+        guard r == .ok else { miss(); return }
+        lastMiss = nil
+        let at = Date()
+        pending = (tab, at)
+        DispatchQueue.main.asyncAfter(deadline: .now() + startTimeout) { [weak self] in self?.checkStarted(tab, at) }
+    }
+
+    /// Watchdog: the plugin says hello within a second of a healthy start.
+    func checkStarted(_ tab: AXUIElement, _ at: Date) {
+        guard let p = pending, p.at == at else { return }       // it answered
+        pending = nil
+        guard figma.isRunning, !covered(tab) else { return }
+        guard let now = figma.selectedTab(), same(now, tab) else {
+            unconfirmed.append(tab)                             // looked at when the tab is back
+            log("start not confirmed (tab left)")
+            return
+        }
+        let before = recoveries.filter { same($0, tab) }.count
+        let cancelled = figma.cancelHungStart()
+        if cancelled && before < 2 {
+            recoveries.append(tab)
+            log("start hung in Figma: cancelled, trying again")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.ensureActiveDocument(reason: "recovery") }
+        } else {
+            // Pressing again would only repeat Figma's error message.
+            stuck.append(tab)
+            log("no answer from the plugin in this tab (cancelled=\(cancelled)); not retrying until it is reopened")
         }
     }
 
@@ -774,6 +935,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let status: String
         if !AXIsProcessTrusted() { status = "Needs Accessibility permission" }
         else if !figma.isRunning { status = "Figma is not open" }
+        else if let t = lastTab, stuck.contains(where: { same($0, t) }) { status = "Close and reopen this Figma tab to start" }
         else if docs.isEmpty { status = "Waiting for a Figma document" }
         else { status = "Active in \(docs.count) document\(docs.count == 1 ? "" : "s")" }
         addInfo(menu, status)
@@ -850,7 +1012,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func activateNow() {
-        bringFigmaForward { self.ensureActiveDocument(reason: "menu", force: true) }
+        bringFigmaForward {
+            if let tab = self.figma.selectedTab() {
+                // Asked for by hand: forget past failures; a hung start is cancelled first.
+                if self.stuck.contains(where: { self.same($0, tab) }) { self.unconfirmed.append(tab) }
+                self.stuck.removeAll { self.same($0, tab) }
+                self.recoveries.removeAll { self.same($0, tab) }
+            }
+            self.ensureActiveDocument(reason: "menu", force: true)
+        }
     }
 
     func bringFigmaForward(_ then: @escaping () -> Void) {

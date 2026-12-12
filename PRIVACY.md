@@ -28,8 +28,9 @@ Nothing is sent to Snapfeel's authors or any other server.
 
 ## Snapfeel Helper (macOS)
 
-The helper uses the macOS Accessibility permission only to read Figma's menus, document tabs and
-window size, and to press the plugin's menu item. It writes a local log to
+The helper uses the macOS Accessibility permission only on Figma: to read its menus, document
+tabs, window size and on-screen controls (to know when a document is ready or a start got stuck), and
+to press the plugin's menu item or, if a start hangs, the Cancel button of Snapfeel's own bar. It writes a local log to
 `~/Library/Logs/Snapfeel Helper.log` (file names and events, never design content), which you
 can delete at any time. Its only internet connection is the update check: once a day (or when you choose *Check for
 Updates…*) it asks GitHub (`api.github.com`) for the latest Snapfeel release, and downloads it

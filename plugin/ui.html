@@ -309,12 +309,16 @@
     helper.onopen = function () {
       helperRetry = 1000;
       helperSend({ type: 'hello', id: instanceId, file: fileName, command: command, mode: mode,
-        enabled: settings.enabled, haptic: connOk === true, uptime: Date.now() - bootAt });
+        enabled: settings.enabled, haptic: connOk === true, uptime: Date.now() - bootAt,
+        visible: document.visibilityState === 'visible' });
       $('conn').title = 'Helper app connected';
     };
     helper.onmessage = function (e) {
       var m; try { m = JSON.parse(e.data); } catch (err) { return; }
       if (m.type === 'figmaWindow' || m.type === 'chipPos') { post(m); return; }   // chip geometry, for the main thread
+      if (m.type === 'where?') {                                                   // is this the tab on screen?
+        helperSend({ type: 'visible', value: document.visibilityState === 'visible' }); return;
+      }
       if (m.type === 'showPanel') { post({ type: 'expand' }); return; }            // menu-bar "Snapfeel Settings…"
       if (m.type === 'enabled' && settings && settings.enabled !== m.value) {
         settings.enabled = !!m.value; helperEnabled = settings.enabled;

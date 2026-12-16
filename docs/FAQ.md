@@ -21,15 +21,16 @@ The Mac helper does that click for you. Figma's rules don't allow Community plug
 extra programs, so the helper is a separate, optional download, used with its own copy of the
 plugin ("Snapfeel (Auto-start)").
 
-|  | Community plugin | Mac helper |
+|  | Plugin only | Mac helper |
 |---|---|---|
 | Haptics, settings, on/off switch, small indicator | ✓ | ✓ |
 | Starts by itself in every file | — | ✓ |
 | Menu-bar switch and status | — | ✓ |
 | Windows | ✓ | — |
-| Updates | automatic | run the install command again |
+| Updates | replace the files (automatic once it's in Figma Community) | built in: asks before installing |
 
-You can install both; you don't need to.
+You can install both; you don't need to. The plugin isn't in Figma Community yet (it's in review):
+until then, [load it from a folder](../README.md#2-install-on-windows), on Windows or Mac.
 
 ## Why does the helper need Accessibility?
 

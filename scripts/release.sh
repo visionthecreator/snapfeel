@@ -67,7 +67,7 @@ echo "== 6. draft GitHub release"
 {
   echo "$NOTES"; echo
   echo "**Mac:** download **$(V pluginName).dmg** below, drag *$(V helperName)* to Applications and open it. Already installed? The app updates itself."
-  echo "**Any computer:** install $(V pluginName) from Figma Community."
+  echo "**Windows (or Mac without the app):** download **Snapfeel-Community.zip** below and follow the [Windows steps](https://github.com/$(V githubRepo)#2-install-on-windows). Coming soon to Figma Community."
   echo; echo "See the [README](https://github.com/$SLUG#readme) for requirements and help."
 } > "$TMPDIR/snapfeel-notes.md"
 gh release create "$TAG" --repo "$SLUG" --draft --title "$(V pluginName) $NEW" --notes-file "$TMPDIR/snapfeel-notes.md" \

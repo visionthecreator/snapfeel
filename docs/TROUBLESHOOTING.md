@@ -14,6 +14,8 @@ In Figma, the Snapfeel panel's dot is **green** when connected to the mouse, **r
 
 ## No vibration at all
 
+If you imported the plugin from a folder, Snapfeel's menu is under **Plugins → Development → Snapfeel**.
+
 1. **Is it an MX Master 4?** Only that model has a haptic motor.
 2. **Is Logi Options+ running?** HapticWebPlugin lives inside it. Open Logi Options+ once.
 3. **Is HapticWebPlugin installed?** Logi Options+ → MX Master 4 → *Haptic Feedback* →

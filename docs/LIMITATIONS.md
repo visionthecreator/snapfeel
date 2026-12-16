@@ -19,7 +19,7 @@ These come from Figma, macOS or the haptics bridge, not from bugs we can fix in 
 
 ## Mac helper
 
-- **macOS only.** On Windows, use the Community plugin.
+- **macOS only.** On Windows, [install the plugin by itself](../README.md#2-install-on-windows).
 - **Needs the Accessibility permission** to press Figma's menu (see [FAQ](FAQ.md#why-does-the-helper-need-accessibility)).
 - **Depends on Figma's menus.** If Figma renames or moves the Plugins menu, the helper may need
   an update. Figma in languages other than English is supported but less tested.
@@ -27,7 +27,8 @@ These come from Figma, macOS or the haptics bridge, not from bugs we can fix in 
   start the plugin in the first file.
 - **Not notarized** (that requires a paid Apple Developer account, about US$99 a year). The
   first time, macOS asks you to confirm in *System Settings → Privacy & Security → Open Anyway*.
-  On Macs managed by a company, that button may be hidden; ask IT, or use the Community plugin.
+  On Macs managed by a company, that button may be hidden; ask IT, or
+  [install the plugin without the helper](../README.md#2-install-on-windows).
 - **The plugin is a "development" plugin.** The helper's copy of the plugin is imported into
   Figma once by hand (Figma has no way for an app to add it); Figma lists it under
   *Plugins → Development*.
